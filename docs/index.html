@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TLSProxy for TerraMaster TOS 7 — help and privacy policy</title>
+<style>
+body{font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;max-width:860px;margin:0 auto;padding:24px;line-height:1.55;color:#1f2937;background:#fff}
+h1{font-size:1.8em;margin-bottom:.2em}h2{margin-top:1.8em;border-bottom:1px solid #e5e7eb;padding-bottom:.2em}
+code,pre{background:#f3f4f6;border-radius:4px;padding:2px 5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+nav a{margin-right:14px}.muted{color:#6b7280;font-size:.9em}
+</style>
+</head>
+<body>
+<h1>TLSProxy for TerraMaster TOS 7</h1>
+<p class="muted">Package 0.30.0 (upstream 0.30.0) · publisher Venel · license of the application: MIT</p>
+<nav><a href="#usage">How to use</a><a href="#details">Technical details</a><a href="#privacy">Privacy policy</a><a href="#support">Support</a></nav>
+<p>TLSProxy is a lightweight open-source TLS termination and reverse proxy with automatic Let&#x27;s Encrypt certificates, SNI routing, HTTP/2 and QUIC/HTTP3 support, optional client TLS certificates, SSH certificate authority, and OIDC/SAML/passkey authentication.</p>
+<h2>Features</h2>
+<ul>
+<li>Automatic Let&#x27;s Encrypt TLS certificate acquisition and renewal (HTTP-01 and TLS-ALPN-01)</li>
+<li>SNI-based reverse proxy for HTTP/HTTPS, TCP, TLS passthrough, SSH, and QUIC/HTTP3</li>
+<li>Encrypted on-disk secret storage using an auto-generated passphrase (mode 600)</li>
+<li>Optional built-in PKI/SSH certificate authorities and OIDC, SAML, or passkey SSO rules</li>
+<li>Minimal FROM scratch runtime image with 0 HIGH and 0 CRITICAL Trivy vulnerabilities</li>
+</ul>
+<h2 id="usage">How to use</h2>
+<ol>
+<li>Install DockerEngine from the TOS App Center if it is not installed yet, then install TLSProxy.</li>
+<li>Open the app from the TOS desktop or go to <code>http://&lt;NAS-IP&gt;:10080</code>.</li>
+<li>TLSProxy has no graphical admin dashboard: all routing rules live in <code>config/config.yaml</code> inside <code>DockerAppData/tlsproxy</code>. First start creates a minimal valid file with <code>backends: []</code> and redirects HTTP requests on port <code>10080</code> to HTTPS (HTTP 302).</li>
+<li>Edit <code>config/config.yaml</code> to uncomment and adapt the example backend with your domain names and internal NAS services (for example <code>192.168.1.20:8080</code>). TLSProxy reloads changes automatically every 30 seconds.</li>
+<li>Forward external TCP ports <code>80</code> and <code>443</code> (plus UDP <code>443</code> for QUIC/HTTP3) on your router to NAS ports <code>10080</code> and <code>10443</code> when using Let's Encrypt certificates.</li>
+<li>Back up <code>config/secrets/passphrase</code> together with <code>config/config.yaml</code>: the passphrase decrypts the master key and certificates stored under <code>cache/</code>. Never delete it unless you intend to re-issue certificates.</li>
+</ol>
+<h2 id="details">Technical details</h2>
+<ul>
+<li>Docker image: <code>c2fmzq/tlsproxy:v0.30.0-http2legacy</code> from Docker Hub, pinned by digest for x86_64 and aarch64.</li>
+<li>Runs as non-root UID:GID <code>1000:1000</code>, with <code>init: true</code>, <code>stop_grace_period: 30s</code>, <code>cap_drop: [ALL]</code>, <code>no-new-privileges:true</code>; no privileged mode, no host network.</li>
+<li>Ports (NAS → container):<ul>
+<li>10080 → 10080 (web interface, http)</li>
+<li>10443 → 10443 (HTTPS / TLS termination (SNI, HTTP/2, TCP, SSH))</li>
+<li>10443 → 10443/udp (QUIC / HTTP/3)</li>
+</ul></li>
+<li>Data folders (NAS → container):<ul>
+<li>DockerAppData/tlsproxy/config → /config</li>
+<li>DockerAppData/tlsproxy/cache → /.cache</li>
+</ul></li>
+<li>No timezone is forced: the app uses the NAS timezone.</li>
+</ul>
+<h2 id="privacy">Privacy policy</h2>
+<p class="muted">Last updated: 2026-12-28. The same text is kept in <a href="https://github.com/v3nel/tos-tlsproxy/blob/main/PRIVACY.md">PRIVACY.md</a>.</p>
+<h3>1. Who is responsible</h3>
+<p>The app is self-hosted on your NAS. You are the only controller of its data. The package author (Venel) runs no server for it and receives no data: no telemetry, analytics or crash reports are added.</p>
+<h3>2. What is stored, data flows, and where</h3>
+<ul>
+<li>Proxy configuration (config/config.yaml), auto-generated encryption passphrase (config/secrets/passphrase, mode 600), encrypted master key, TLS certificates, OCSP cache, and optional local PKI/SSH CA keys or SSO tokens under cache/.</li>
+<li>DockerAppData/tlsproxy/config (mounted at /config): config.yaml and secrets/passphrase (mode 600 inside mode 700 secrets directory)</li>
+<li>DockerAppData/tlsproxy/cache (mounted at /.cache): encrypted masterkey, tokens, ACME certificate cache, writable HOME, and runtime helper</li>
+</ul>
+<p><strong>Data flows:</strong> With default configuration (backends: []), TLSProxy handles only local incoming requests (HTTP 302 redirect on port 10080) and stores its encrypted master key in DockerAppData/tlsproxy/cache. When backends are configured, traffic flows between external/LAN clients, TLSProxy, and the backend services you specify.</p>
+<h3>3. Retention period</h3>
+<p>Data is kept on your NAS until you delete it in the application or remove the application data folder. Container logs are rotated automatically (3 files of 10 MB). Uninstalling keeps the data folder unless you choose to delete the application data; then it is removed.</p>
+<h3>4. Your rights (access, rectification / correction, portability / export, erasure / deletion)</h3>
+<p>You can exercise every right yourself directly on your NAS:</p>
+<ul>
+<li><strong>Access</strong>: inspect files in the TOS File Manager under <code>DockerAppData/tlsproxy</code> or view records in the app.</li>
+<li><strong>Rectification / Correction</strong>: edit records inside TLSProxy or edit config files under <code>DockerAppData/tlsproxy</code>.</li>
+<li><strong>Portability / Export</strong>: copy or archive <code>DockerAppData/tlsproxy</code> (or use any built-in export feature of TLSProxy).</li>
+<li><strong>Erasure / Deletion</strong>: delete records inside TLSProxy, or uninstall the app in the App Center with "delete application data" enabled (or remove <code>DockerAppData/tlsproxy</code>).</li>
+</ul>
+<p>If other people use your instance, you answer their requests (GDPR articles 15 to 21 where they apply).</p>
+<h3>5. Security measures</h3>
+<ul>
+<li>The containers run as a non-root user (UID:GID 1000:1000), with init: true, stop_grace_period: 30s, all Linux capabilities dropped (cap_drop: [ALL]), and no-new-privileges:true.</li>
+<li>Shell wrappers terminate with exec so SIGTERM stops PID 1 cleanly with zero zombie processes.</li>
+<li>No privileged mode, no host network, no Docker socket, no sensitive host bind mount, and no reserved TOS system port are used.</li>
+<li>No secrets, tokens, or passwords are hardcoded or set empty in docker-compose.yml; first-start secrets (where generated) use umask 077 with mode 700 directories / mode 600 files and are never logged.</li>
+<li>The image is pulled from Docker Hub and pinned by digest (c2fmzq/tlsproxy:v0.30.0-http2legacy).</li>
+<li>The main image is FROM scratch (0 HIGH / 0 CRITICAL CVEs in Trivy scan) and runs as UID:GID 1000:1000.</li>
+<li>The encryption passphrase is generated on first start into config/secrets/passphrase with umask 077 (directory mode 700, file mode 600), read directly at startup, never hardcoded in docker-compose.yml, and never printed to logs.</li>
+<li>Keep the NAS and the app updated, use strong passwords, and do not expose the port to the Internet without an HTTPS reverse proxy.</li>
+</ul>
+<h3>6. Sharing with third parties — APIs, endpoints, and regions</h3>
+<p>The package shares nothing and sends no telemetry. Network connections, third-party APIs, endpoints, and regions used by the application:</p>
+<ul>
+<li>With the default empty configuration (backends: []), TLSProxy is 100% local and contacts no third-party APIs.</li>
+<li>Once you add domain backends in config/config.yaml (acceptTOS: true accepts the Let&#x27;s Encrypt Subscriber Agreement), TLSProxy contacts the Let&#x27;s Encrypt ACME API (https://acme-v02.api.letsencrypt.org, United States) to issue/renew certificates and OCSP responders for certificate status.</li>
+<li>If you configure optional OIDC/SAML identity providers or ECH DNS publishing, TLSProxy contacts only the endpoints and regions you specify.</li>
+</ul>
+<h3>7. Deletion channel and contact</h3>
+<ul>
+<li>Delete all data: App Center → TLSProxy → Uninstall → delete application data, or delete DockerAppData/tlsproxy.</li>
+<li>Package or policy questions: <a href="https://github.com/v3nel/tos-tlsproxy/issues">https://github.com/v3nel/tos-tlsproxy/issues</a> (do not post personal data).</li>
+</ul>
+<h2 id="support">Support</h2>
+<ul>
+<li>Package: <a href="https://github.com/v3nel/tos-tlsproxy">https://github.com/v3nel/tos-tlsproxy</a></li>
+<li>Application (upstream): <a href="https://github.com/c2FmZQ/tlsproxy">https://github.com/c2FmZQ/tlsproxy</a> · issues: <a href="https://github.com/c2FmZQ/tlsproxy/issues">https://github.com/c2FmZQ/tlsproxy/issues</a></li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,9 @@
+This repository packages TLSProxy for TerraMaster TOS 7.
+
+TLSProxy: https://github.com/c2FmZQ/tlsproxy
+License of TLSProxy: MIT. Copyright (c) 2023 TTBT Enterprises LLC and Robin Thellend.
+The package does not modify or redistribute the application: it references the
+upstream Docker Hub image c2fmzq/tlsproxy:v0.30.0-http2legacy, pinned by digest.
+
+The packaging files in this repository (compose files, metadata, scripts,
+documentation) are MIT-licensed, see LICENSE.

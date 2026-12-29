@@ -1,0 +1,69 @@
+{
+  "app_id": "tlsproxy",
+  "version": "0.30.0",
+  "license": "MIT",
+  "repository": "c2fmzq/tlsproxy",
+  "tag": "v0.30.0-http2legacy",
+  "index_digest": "sha256:25005c0533f933d2d350f04a1c04f1d807f89a11544c2510e4ebde51e465a83e",
+  "resolved_on": "2026-12-28",
+  "registry": "https://registry-1.docker.io/v2/c2fmzq/tlsproxy/manifests/v0.30.0-http2legacy",
+  "user": "1000:1000",
+  "ui": true,
+  "host_ports": [
+    10080,
+    10443,
+    10443
+  ],
+  "support_url": "https://github.com/c2FmZQ/tlsproxy/issues",
+  "help_url": "https://v3nel.github.io/tos-tlsproxy/",
+  "platforms": {
+    "x86_64": {
+      "oci_architecture": "amd64",
+      "manifest_digest": "sha256:9ba8c0ca8516a547d1a62e17495fd7f609894c0b32b7a9ce894736e4dad899c2"
+    },
+    "aarch64": {
+      "oci_architecture": "arm64",
+      "manifest_digest": "sha256:c9b14489983e7634edd0bc76c0051d975c3b8cdf7c079ccf9311c35bada3ed5d"
+    }
+  },
+  "image_config": {
+    "User": "1000:1000",
+    "ExposedPorts": {
+      "10080/tcp": {},
+      "10443/tcp": {},
+      "10443/udp": {}
+    },
+    "Volumes": {
+      "/.cache": {},
+      "/config": {}
+    },
+    "Env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "GODEBUG=clobberfree=1,http2xconnect=1"
+    ],
+    "Entrypoint": [
+      "/bin/tlsproxy",
+      "--config=/config/config.yaml",
+      "--stdout"
+    ],
+    "Cmd": null,
+    "WorkingDir": "/",
+    "Healthcheck": null
+  },
+  "notes": "Each package pins the per-architecture manifest digest (tag@sha256). index_digest is the multi-arch list. No TZ is set.",
+  "setup_image": {
+    "repository": "busybox",
+    "tag": "1.37.0-musl",
+    "index_digest": "sha256:ab3c17bffe320906cb217e1ef8d840a2c188a4a133b53216f6f10acb6360981d",
+    "platforms": {
+      "x86_64": {
+        "oci_architecture": "amd64",
+        "manifest_digest": "sha256:47e8a8e752c64dd4f9135800f970f5a666ad53e2d3fea8e2fba8eea4ebe6fb1a"
+      },
+      "aarch64": {
+        "oci_architecture": "arm64",
+        "manifest_digest": "sha256:f9007078e71733edbd64ace99a0e8bd605222ac8a106685e81f1afc0240359a6"
+      }
+    }
+  }
+}

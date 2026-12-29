@@ -1,0 +1,156 @@
+{
+  "app_id": "tlsproxy",
+  "name": "TLSProxy",
+  "image": "c2fmzq/tlsproxy",
+  "tag": "v0.30.0-http2legacy",
+  "pkg_version": "0.30.0",
+  "upstream_version": "0.30.0",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2023 TTBT Enterprises LLC and Robin Thellend.",
+  "official_url": "https://github.com/c2FmZQ/tlsproxy",
+  "icon_text": "TP",
+  "category": [
+    "Security",
+    "Web_Services"
+  ],
+  "uid": 1000,
+  "gid": 1000,
+  "ui": {
+    "host_port": 10080,
+    "container_port": 10080,
+    "protocol": "http",
+    "path": "/"
+  },
+  "extra_ports": [
+    {
+      "host": 10443,
+      "container": 10443,
+      "proto": "tcp",
+      "note": "HTTPS / TLS termination (SNI, HTTP/2, TCP, SSH)"
+    },
+    {
+      "host": 10443,
+      "container": 10443,
+      "proto": "udp",
+      "note": "QUIC / HTTP/3"
+    }
+  ],
+  "volumes": [
+    {
+      "host_subpath": "config",
+      "container_path": "/config",
+      "note": "config.yaml and secrets/passphrase (mode 600 inside mode 700 secrets directory)"
+    },
+    {
+      "host_subpath": "cache",
+      "container_path": "/.cache",
+      "note": "encrypted masterkey, tokens, ACME certificate cache, writable HOME, and runtime helper"
+    }
+  ],
+  "env": {
+    "HOME": "/.cache",
+    "XDG_CACHE_HOME": "/.cache"
+  },
+  "setup": {
+    "image": "busybox",
+    "tag": "1.37.0-musl",
+    "volumes": [
+      "config",
+      "cache"
+    ],
+    "script": "mkdir -p /config/secrets /.cache/.runtime\nchmod 700 /config/secrets /.cache/.runtime\nif [ ! -s /config/secrets/passphrase ]; then\n  umask 077\n  {\n    cat /proc/sys/kernel/random/uuid /proc/sys/kernel/random/uuid | tr -d '\\n-' | head -c 48\n    printf '\\n'\n  } > /config/secrets/passphrase.tmp\n  chmod 600 /config/secrets/passphrase.tmp\n  mv /config/secrets/passphrase.tmp /config/secrets/passphrase\nelse\n  chmod 600 /config/secrets/passphrase\nfi\nif [ ! -s /config/config.yaml ]; then\n  cat > /config/config.yaml.tmp <<'EOF'\nacceptTOS: true\nhttpAddr: \":10080\"\ntlsAddr: \":10443\"\ncacheDir: \"/.cache\"\nbackends: []\n# Example backend (uncomment and replace with your own domain and internal service):\n# backends:\n#   - serverNames:\n#       - app.example.com\n#     mode: HTTP\n#     addresses:\n#       - 192.168.1.20:8080\nEOF\n  chmod 644 /config/config.yaml.tmp\n  mv /config/config.yaml.tmp /config/config.yaml\nfi\ncp /bin/busybox /.cache/.runtime/busybox.tmp\nchmod 700 /.cache/.runtime/busybox.tmp\nmv -f /.cache/.runtime/busybox.tmp /.cache/.runtime/busybox\n",
+    "ready_test": "test -s /config/secrets/passphrase && test -s /config/config.yaml && test -x /.cache/.runtime/busybox"
+  },
+  "init_shell": [
+    "/.cache/.runtime/busybox",
+    "sh",
+    "-c"
+  ],
+  "init_script": "TLSPROXY_PASSPHRASE=\"\"\nIFS= read -r TLSPROXY_PASSPHRASE < /config/secrets/passphrase || [ -n \"$TLSPROXY_PASSPHRASE\" ]\nexport TLSPROXY_PASSPHRASE\nexec /bin/tlsproxy --config=/config/config.yaml --stdout\n",
+  "healthcheck": {
+    "test": [
+      "CMD",
+      "/.cache/.runtime/busybox",
+      "sh",
+      "-c",
+      "/.cache/.runtime/busybox nc -z 127.0.0.1 10080 && /.cache/.runtime/busybox nc -z 127.0.0.1 10443"
+    ],
+    "interval": "30s",
+    "timeout": "5s",
+    "retries": 5,
+    "start_period": "10s"
+  },
+  "limits": {
+    "cpus": "0.50",
+    "memory": "256M"
+  },
+  "compose_notes": [
+    "c2fmzq/tlsproxy is FROM scratch (no shell). The busybox setup sidecar generates config/secrets/passphrase (mode 600 inside mode 700), a minimal config/config.yaml, and stages the static busybox binary in .cache/.runtime/busybox.",
+    "TLSPROXY_PASSPHRASE is never hardcoded or passed empty in docker-compose.yml; it is read from /config/secrets/passphrase at startup and never logged.",
+    "Port 10080 serves HTTP (ACME challenges and HTTPS redirects, HTTP 302 by default); port 10443 TCP/UDP serves HTTPS, TLS termination, and QUIC/HTTP3."
+  ],
+  "summary": {
+    "en-us": "TLSProxy is a lightweight open-source TLS termination and reverse proxy with automatic Let's Encrypt certificates, SNI routing, HTTP/2 and QUIC/HTTP3 support, optional client TLS certificates, SSH certificate authority, and OIDC/SAML/passkey authentication.",
+    "fr-fr": "TLSProxy est un proxy inverse et de terminaison TLS open source léger avec certificats Let's Encrypt automatiques, routage SNI, HTTP/2 et QUIC/HTTP3, certificats clients TLS optionnels, autorité de certification SSH et authentification OIDC/SAML/passkey.",
+    "zh-cn": "TLSProxy 是一款轻量级开源 TLS 终止与反向代理，支持 Let's Encrypt 自动证书、SNI 路由、HTTP/2 和 QUIC/HTTP3、可选客户端 TLS 证书、SSH 证书颁发机构以及 OIDC/SAML/通行密钥认证。",
+    "zh-hk": "TLSProxy 是一款輕量級開源 TLS 終止與反向代理，支援 Let's Encrypt 自動憑證、SNI 路由、HTTP/2 與 QUIC/HTTP3、選用用戶端 TLS 憑證、SSH 憑證授權單位及 OIDC/SAML/通行密鑰認證。"
+  },
+  "important": {
+    "en-us": "TLSProxy starts with an empty backend list (backends: []) in config/config.yaml. Opening http://<NAS-IP>:10080 redirects to HTTPS (HTTP 302) because it has no web admin UI. Edit config/config.yaml in DockerAppData/tlsproxy to define your domains and backends, and keep config/secrets/passphrase safe (it encrypts the cached masterkey and certificates)."
+  },
+  "features_en": [
+    "Automatic Let's Encrypt TLS certificate acquisition and renewal (HTTP-01 and TLS-ALPN-01)",
+    "SNI-based reverse proxy for HTTP/HTTPS, TCP, TLS passthrough, SSH, and QUIC/HTTP3",
+    "Encrypted on-disk secret storage using an auto-generated passphrase (mode 600)",
+    "Optional built-in PKI/SSH certificate authorities and OIDC, SAML, or passkey SSO rules",
+    "Minimal FROM scratch runtime image with 0 HIGH and 0 CRITICAL Trivy vulnerabilities"
+  ],
+  "usage_en": [
+    "TLSProxy has no graphical admin dashboard: all routing rules live in <code>config/config.yaml</code> inside <code>DockerAppData/tlsproxy</code>. First start creates a minimal valid file with <code>backends: []</code> and redirects HTTP requests on port <code>10080</code> to HTTPS (HTTP 302).",
+    "Edit <code>config/config.yaml</code> to uncomment and adapt the example backend with your domain names and internal NAS services (for example <code>192.168.1.20:8080</code>). TLSProxy reloads changes automatically every 30 seconds.",
+    "Forward external TCP ports <code>80</code> and <code>443</code> (plus UDP <code>443</code> for QUIC/HTTP3) on your router to NAS ports <code>10080</code> and <code>10443</code> when using Let's Encrypt certificates.",
+    "Back up <code>config/secrets/passphrase</code> together with <code>config/config.yaml</code>: the passphrase decrypts the master key and certificates stored under <code>cache/</code>. Never delete it unless you intend to re-issue certificates."
+  ],
+  "privacy": {
+    "stored": [
+      "Proxy configuration (config/config.yaml), auto-generated encryption passphrase (config/secrets/passphrase, mode 600), encrypted master key, TLS certificates, OCSP cache, and optional local PKI/SSH CA keys or SSO tokens under cache/."
+    ],
+    "flows": "With default configuration (backends: []), TLSProxy handles only local incoming requests (HTTP 302 redirect on port 10080) and stores its encrypted master key in DockerAppData/tlsproxy/cache. When backends are configured, traffic flows between external/LAN clients, TLSProxy, and the backend services you specify.",
+    "network": [
+      "With the default empty configuration (backends: []), TLSProxy is 100% local and contacts no third-party APIs.",
+      "Once you add domain backends in config/config.yaml (acceptTOS: true accepts the Let's Encrypt Subscriber Agreement), TLSProxy contacts the Let's Encrypt ACME API (https://acme-v02.api.letsencrypt.org, United States) to issue/renew certificates and OCSP responders for certificate status.",
+      "If you configure optional OIDC/SAML identity providers or ECH DNS publishing, TLSProxy contacts only the endpoints and regions you specify."
+    ],
+    "security": [
+      "The main image is FROM scratch (0 HIGH / 0 CRITICAL CVEs in Trivy scan) and runs as UID:GID 1000:1000.",
+      "The encryption passphrase is generated on first start into config/secrets/passphrase with umask 077 (directory mode 700, file mode 600), read directly at startup, never hardcoded in docker-compose.yml, and never printed to logs."
+    ]
+  },
+  "smoke": {
+    "path": "/",
+    "status": [
+      302
+    ],
+    "timeout_s": 120,
+    "checks": [
+      {
+        "path": "/.well-known/acme-challenge/smoke",
+        "status": [
+          302,
+          404
+        ]
+      }
+    ],
+    "after_checks": [
+      {
+        "path": "/",
+        "status": [
+          302
+        ]
+      }
+    ]
+  },
+  "publisher": "Venel",
+  "github_owner": "v3nel",
+  "support_url": "https://github.com/c2FmZQ/tlsproxy/issues"
+}
